@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Modo espera</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono-192.png">
+<style>
+  /* ====== COLORES (cámbialos a tu gusto) ====== */
+  :root {
+    --fondo: #000;
+    --texto: #fff;
+    --tenue: #8e8e93;
+    --acento: #ff3b30;
+    --segundero: #ff9500;
+    --tarjeta: rgba(28, 28, 30, .82);
+    --solido: #1c1c1e;
+    --grad1: #ff5fa2;
+    --grad2: #a78bfa;
+    --neon: #5ef0ff;
+  }
+  body.noche {
+    --texto: #b3261e; --tenue: #5c140f; --acento: #b3261e; --segundero: #b3261e;
+    --tarjeta: rgba(18, 2, 2, .85); --solido: #120202; --grad1: #b3261e; --grad2: #7a1610; --neon: #b3261e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--fondo); color: var(--texto); overflow: hidden;
+    font-family: -apple-system, "SF Pro Rounded", "Roboto", "Segoe UI", sans-serif; user-select: none; }
+
+  #animacion { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; }
+
+  #paginas { position: relative; z-index: 1; display: flex; height: 100vh; width: 100vw; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; scrollbar-width: none; }
+  #paginas::-webkit-scrollbar { display: none; }
+  .pagina { flex: 0 0 100vw; height: 100vh; scroll-snap-align: center; position: relative;
+    display: flex; align-items: center; justify-content: center; gap: 4vw; padding: 5vh 4vw;
+    transition: transform 2s ease, background 1.5s ease; }
+
+  .tarjeta { background: var(--tarjeta); border-radius: 6vh; height: 86vh; flex: 1;
+    display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+
+  /* ---- Página 1: manecillas + calendario ---- */
+  #analogico { height: 80vh; width: 80vh; }
+  #analogico line { stroke-linecap: round; }
+  .cal { width: 100%; padding: 0 3vw; }
+  .cal h2 { color: var(--acento); font-size: 6vh; font-weight: 700; margin-bottom: 2vh; letter-spacing: .1em; }
+  .cal table { width: 100%; border-collapse: collapse; text-align: center; }
+  .cal th { color: var(--tenue); font-size: 4.5vh; font-weight: 600; padding-bottom: 1.5vh; }
+  .cal td { font-size: 5.5vh; font-weight: 600; height: 9vh; }
+  .cal td.hoy span { background: var(--acento); color: #fff; border-radius: 50%;
+    display: inline-flex; width: 8.5vh; height: 8.5vh; align-items: center; justify-content: center; }
+  body.noche .cal td.hoy span { color: #000; }
+  .cal td.finde { color: var(--tenue); }
+
+  /* ---- Página 2: reloj digital con estilos ---- */
+  #digital { line-height: 1; font-variant-numeric: tabular-nums; display: flex; align-items: center; }
+  #digital .dos-puntos { animation: parpadeo 2s steps(1) infinite; }
+  @keyframes parpadeo { 50% { opacity: .25; } }
+  .degradado { font-size: 52vh; font-weight: 800; letter-spacing: -0.04em;
+    background: linear-gradient(135deg, var(--grad1), var(--grad2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .neon { font-size: 48vh; font-weight: 300; color: var(--neon);
+    text-shadow: 0 0 1vh var(--neon), 0 0 4vh var(--neon), 0 0 9vh #0077ff; }
+  .minimal { font-size: 50vh; font-weight: 200; letter-spacing: -0.02em; }
+  .retro { font-size: 36vh; font-weight: 700; gap: 1.5vw; }
+  .retro .ficha { background: var(--solido); border-radius: 3vh; width: 23vh; height: 46vh; display: flex;
+    align-items: center; justify-content: center; position: relative; box-shadow: inset 0 -1vh 2vh rgba(0,0,0,.5); }
+  .retro .ficha::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: .6vh; background: #000; }
+  .retro .dos-puntos { font-size: 30vh; padding: 0 .5vw; }
+  body.noche .neon { text-shadow: none; }
+  .fecha-grande { position: absolute; bottom: 7vh; font-size: 6vh; color: var(--tenue); font-weight: 600; }
+  .pista { position: absolute; top: 3vh; font-size: 3.5vh; color: var(--tenue); opacity: .6; }
+
+  /* ---- Página 3: clima ---- */
+  .widget { flex-direction: column; text-align: center; }
+  .widget .icono { font-size: 20vh; line-height: 1.1; }
+  .widget .grande { font-size: 18vh; font-weight: 700; line-height: 1; }
+  .widget .chico { font-size: 5vh; color: var(--tenue); margin-top: 2vh; font-weight: 600; padding: 0 2vw; }
+  body.noche .icono, body.noche .dia-icono { filter: grayscale(1) brightness(.5) sepia(1) hue-rotate(-50deg) saturate(5); }
+  #avisoLluvia { margin-top: 2vh; font-size: 4.5vh; font-weight: 700; color: #64d2ff; display: none; }
+  body.noche #avisoLluvia { color: var(--texto); }
+  .pronostico { width: 100%; padding: 0 4vw; }
+  .dia { display: grid; grid-template-columns: 1.3fr .8fr 1fr 1.4fr; align-items: center; height: 14.5vh;
+    font-size: 5.5vh; font-weight: 600; border-bottom: 1px solid rgba(128,128,128,.2); }
+  .dia:last-child { border-bottom: none; }
+  .dia-icono { font-size: 7vh; text-align: center; }
+  .dia .lluvia { color: #64d2ff; font-size: 4.5vh; text-align: center; }
+  body.noche .dia .lluvia { color: var(--tenue); }
+  .dia .temps { text-align: right; }
+  .dia .temps span { color: var(--tenue); }
+
+  /* ---- Página 4: cuenta regresiva + batería ---- */
+  #crNumero { font-size: 34vh; font-weight: 800; line-height: 1; }
+  #crTexto { font-size: 6vh; color: var(--tenue); font-weight: 600; margin-top: 1vh; padding: 0 2vw; }
+  #anillo { width: 45vh; height: 45vh; }
+  body.noche #anilloBarra { stroke: var(--acento) !important; }
+  body.noche #anilloFondo { stroke: #2a0505; }
+
+  /* ---- Página 5: Spotify ---- */
+  #paginaMusica { --c1: #000; }
+  #paginaMusica.con-color { background: radial-gradient(ellipse at 25% 50%, var(--c1) 0%, rgba(0,0,0,.6) 70%, transparent 100%); }
+  body.noche #paginaMusica { background: none; }
+  #portada { height: 78vh; width: 78vh; border-radius: 4vh; object-fit: cover; background: var(--solido);
+    box-shadow: 0 2vh 6vh rgba(0,0,0,.6); flex: 0 0 auto; }
+  body.noche #portada { filter: brightness(.35) sepia(1) hue-rotate(-50deg) saturate(3); }
+  .info { flex: 1; min-width: 0; }
+  #cancion { font-size: 9vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #artista { font-size: 6vh; color: rgba(255,255,255,.65); font-weight: 600; margin-top: 1vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.noche #artista { color: var(--tenue); }
+  .barra { height: 1.4vh; background: rgba(255,255,255,.2); border-radius: 1vh; margin: 5vh 0 1.5vh; overflow: hidden; }
+  #progreso { height: 100%; width: 0; background: var(--texto); border-radius: 1vh; }
+  .tiempos { display: flex; justify-content: space-between; font-size: 4vh; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
+  body.noche .tiempos { color: var(--tenue); }
+  .controles { display: flex; justify-content: space-around; align-items: center; margin-top: 4vh; }
+  .controles button { background: none; border: none; color: var(--texto); width: 18vh; height: 18vh; border-radius: 50%; }
+  .controles button:active { background: rgba(255,255,255,.12); }
+  .controles svg { width: 60%; height: 60%; fill: currentColor; }
+  #spotifyAviso { font-size: 5vh; color: var(--tenue); text-align: center; padding: 0 6vw; line-height: 1.4; }
+  .boton-verde { margin-top: 4vh; background: #1db954; color: #000; border: none; border-radius: 10vh;
+    font-size: 5vh; font-weight: 700; padding: 2.5vh 6vh; }
+
+  /* ---- Página 6: ajustes ---- */
+  .ajustes { align-items: stretch; gap: 2.5vw; padding: 4vh 3vw; }
+  .ajustes .tarjeta { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 4vh 2.5vw;
+    height: auto; gap: 2.2vh; overflow-y: auto; border-radius: 4vh; }
+  .ajustes h3 { font-size: 5vh; font-weight: 700; }
+  .ajustes label { font-size: 3.8vh; color: var(--tenue); font-weight: 600; }
+  .ajustes input[type=time], .ajustes input[type=date], .ajustes input[type=text] {
+    background: #2c2c2e; color: var(--texto); border: none; border-radius: 2vh; padding: 1.8vh 2vh;
+    font-size: 4.5vh; width: 100%; font-family: inherit; color-scheme: dark; }
+  .ajustes input[type=time] { font-size: 8vh; font-weight: 700; text-align: center; padding: 1vh; }
+  .fila { display: flex; gap: 1vh; flex-wrap: wrap; }
+  .chip { background: #2c2c2e; color: var(--texto); border: none; border-radius: 3vh; padding: 1.6vh 2.2vh;
+    font-size: 3.8vh; font-weight: 600; font-family: inherit; }
+  .chip.si { background: var(--texto); color: #000; }
+  .dias .chip { flex: 1; padding: 1.6vh 0; text-align: center; }
+  .interruptor { display: flex; align-items: center; justify-content: space-between; font-size: 4.5vh; font-weight: 600; }
+  .interruptor input { width: 7vh; height: 7vh; accent-color: #34c759; }
+  .nota { font-size: 3.2vh; color: var(--tenue); line-height: 1.35; }
+
+  /* ---- Alarma sonando ---- */
+  #alarmaPantalla { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.97); display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 4vh; }
+  #alarmaPantalla.activa { display: flex; animation: pulso 2s ease-in-out infinite; }
+  @keyframes pulso { 50% { background: rgba(40,20,0,.97); } }
+  #alarmaHora { font-size: 34vh; font-weight: 800; line-height: 1; }
+  #alarmaPantalla .fila { gap: 4vw; }
+  #alarmaPantalla button { border: none; border-radius: 10vh; font-size: 6vh; font-weight: 700; padding: 3vh 8vh; font-family: inherit; }
+  #btnApagar { background: #ff9500; color: #000; }
+  #btnPosponer { background: #2c2c2e; color: #fff; }
+
+  #puntos { position: fixed; z-index: 2; bottom: 1.5vh; left: 50%; transform: translateX(-50%); display: flex; gap: 1.2vh; }
+  #puntos i { width: 1.4vh; height: 1.4vh; border-radius: 50%; background: var(--tenue); opacity: .5; }
+  #puntos i.activo { opacity: 1; background: var(--texto); }
+
+  #girar { display: none; position: fixed; inset: 0; background: #000; color: #8e8e93; z-index: 30;
+    align-items: center; justify-content: center; text-align: center; font-size: 6vw; padding: 10vw; }
+  @media (orientation: portrait) { #girar { display: flex; } }
+  #toca { position: fixed; z-index: 2; top: 2vh; right: 3vw; font-size: 3.5vh; color: var(--tenue); opacity: .7; }
+</style>
+</head>
+<body>
+
+<canvas id="animacion"></canvas>
+
+<div id="paginas">
+  <!-- 1. Manecillas + calendario -->
+  <section class="pagina">
+    <div class="tarjeta" style="flex:0 0 auto; width:86vh; background:none;">
+      <svg id="analogico" viewBox="0 0 200 200"></svg>
+    </div>
+    <div class="tarjeta"><div class="cal" id="calendario"></div></div>
+  </section>
+
+  <!-- 2. Reloj digital -->
+  <section class="pagina" id="paginaDigital">
+    <div class="pista">Doble toque para cambiar el estilo</div>
+    <div id="digital"></div>
+    <div class="fecha-grande" id="fecha"></div>
+  </section>
+
+  <!-- 3. Clima -->
+  <section class="pagina">
+    <div class="tarjeta widget">
+      <div class="icono" id="climaIcono">⏳</div>
+      <div class="grande" id="climaTemp">--°</div>
+      <div class="chico" id="climaTexto">Cargando clima…</div>
+      <div id="avisoLluvia"></div>
+    </div>
+    <div class="tarjeta"><div class="pronostico" id="pronostico"></div></div>
+  </section>
+
+  <!-- 4. Cuenta regresiva + batería -->
+  <section class="pagina">
+    <div class="tarjeta widget">
+      <div id="crNumero">--</div>
+      <div id="crTexto">Configura tu cuenta regresiva en Ajustes</div>
+    </div>
+    <div class="tarjeta widget">
+      <svg id="anillo" viewBox="0 0 100 100">
+        <circle id="anilloFondo" cx="50" cy="50" r="42" fill="none" stroke="#333" stroke-width="9"/>
+        <circle id="anilloBarra" cx="50" cy="50" r="42" fill="none" stroke="#34c759" stroke-width="9"
+          stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" transform="rotate(-90 50 50)"/>
+        <text id="bateriaTexto" x="50" y="58" text-anchor="middle" font-size="22" font-weight="700" fill="currentColor">--%</text>
+      </svg>
+      <div class="chico" id="bateriaEstado">Batería</div>
+    </div>
+  </section>
+
+  <!-- 5. Spotify -->
+  <section class="pagina" id="paginaMusica">
+    <div id="spotifyAviso">Cargando Spotify…</div>
+    <img id="portada" alt="" crossorigin="anonymous" style="display:none">
+    <div class="info" id="spotifyInfo" style="display:none">
+      <div id="cancion">—</div>
+      <div id="artista"></div>
+      <div class="barra"><div id="progreso"></div></div>
+      <div class="tiempos"><span id="tActual">0:00</span><span id="tTotal">0:00</span></div>
+      <div class="controles">
+        <button id="btnAnterior" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
+        <button id="btnPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" id="iconoPlay"><path d="M8 5v14l11-7z"/></svg></button>
+        <button id="btnSiguiente" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Ajustes -->
+  <section class="pagina ajustes">
+    <div class="tarjeta">
+      <h3>⏰ Despertador</h3>
+      <div class="interruptor">Activado <input type="checkbox" id="alActiva"></div>
+      <input type="time" id="alHora" value="07:00">
+      <div class="fila dias" id="alDias"></div>
+      <label>Playlist de Spotify (pega el enlace)</label>
+      <input type="text" id="alPlaylist" placeholder="https://open.spotify.com/playlist/...">
+      <button class="chip" id="alProbar">Probar alarma</button>
+    </div>
+    <div class="tarjeta">
+      <h3>⏳ Cuenta regresiva</h3>
+      <label>¿Para qué?</label>
+      <input type="text" id="crNombre" placeholder="Vacaciones">
+      <label>Fecha</label>
+      <input type="date" id="crFecha">
+      <div class="interruptor">Repetir cada año <input type="checkbox" id="crAnual"></div>
+    </div>
+    <div class="tarjeta">
+      <h3>🎨 Apariencia</h3>
+      <label>Estilo del reloj</label>
+      <div class="fila" id="opEstilo"></div>
+      <label>Animación de fondo</label>
+      <div class="fila" id="opAnimacion"></div>
+      <div class="nota">La animación se mueve siempre para que la pantalla no se marque.</div>
+    </div>
+  </section>
+</div>
+
+<div id="alarmaPantalla">
+  <div id="alarmaHora">7:00</div>
+  <div class="chico" style="font-size:6vh;color:#ccc">¡Buenos días! ☀️</div>
+  <div class="fila">
+    <button id="btnPosponer">5 min más</button>
+    <button id="btnApagar">Apagar</button>
+  </div>
+</div>
+
+<div id="puntos"></div>
+<div id="toca">Toca para pantalla completa</div>
+<div id="girar">Gira el teléfono en horizontal 📱↔️</div>
+
+<script>
+// ====== CONFIGURACIÓN ======
+const CONFIG = {
+  ciudad: "Coacalco",
+  latitud: 19.63,
+  longitud: -99.11,
+  formato24h: false,
+  nocheDesde: 22,           // modo noche (rojo tenue)
+  nocheHasta: 6,
+  cambiarPaginaCadaMin: 0,  // 0 = no cambia solo
+  spotifyClientId: "",      // pega aquí tu Client ID de Spotify
+  irAMusicaAlSonar: true,
+  lluviaAvisoPorcentaje: 50 // avisa si la probabilidad de lluvia en las próximas 3 horas es mayor
+};
+
+const $ = id => document.getElementById(id);
+const MESES = ["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE"];
+const DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const DIAS_CORTOS = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+const svgNS = "http://www.w3.org/2000/svg";
+
+// Ajustes guardados en el teléfono
+const AJ = Object.assign({
+  estilo: "degradado", animacion: "estrellas",
+  alarma: { activa: false, hora: "07:00", dias: [1,2,3,4,5], playlist: "" },
+  cuenta: { nombre: "", fecha: "", anual: false }
+}, JSON.parse(localStorage.getItem("ajustes") || "{}"));
+const guardar = () => localStorage.setItem("ajustes", JSON.stringify(AJ));
+
+// ---------- Reloj de manecillas ----------
+const reloj = $("analogico");
+function crear(tag, attrs, padre = reloj) {
+  const el = document.createElementNS(svgNS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  padre.appendChild(el); return el;
+}
+crear("circle", { cx: 100, cy: 100, r: 98, fill: "var(--solido)" });
+for (let i = 0; i < 60; i++) {
+  const a = i * Math.PI / 30, largo = i % 5 === 0 ? 8 : 4;
+  crear("line", { x1: 100 + Math.sin(a) * 92, y1: 100 - Math.cos(a) * 92,
+    x2: 100 + Math.sin(a) * (92 - largo), y2: 100 - Math.cos(a) * (92 - largo),
+    stroke: i % 5 === 0 ? "var(--texto)" : "var(--tenue)", "stroke-width": i % 5 === 0 ? 2 : 1 });
+}
+for (let n = 1; n <= 12; n++) {
+  const a = n * Math.PI / 6;
+  crear("text", { x: 100 + Math.sin(a) * 70, y: 100 - Math.cos(a) * 70 + 7, "text-anchor": "middle",
+    "font-size": 20, "font-weight": 600, fill: "var(--texto)" }).textContent = n;
+}
+const hHora = crear("line", { x1: 100, y1: 100, stroke: "var(--texto)", "stroke-width": 6 });
+const hMin  = crear("line", { x1: 100, y1: 100, stroke: "var(--texto)", "stroke-width": 4 });
+const hSeg  = crear("line", { x1: 100, y1: 100, stroke: "var(--segundero)", "stroke-width": 1.5 });
+crear("circle", { cx: 100, cy: 100, r: 4, fill: "var(--segundero)" });
+function mano(el, ang, largo) { el.setAttribute("x2", 100 + Math.sin(ang) * largo); el.setAttribute("y2", 100 - Math.cos(ang) * largo); }
+
+// ---------- Calendario ----------
+function dibujarCalendario(hoy) {
+  const y = hoy.getFullYear(), m = hoy.getMonth();
+  const primero = new Date(y, m, 1).getDay(), total = new Date(y, m + 1, 0).getDate();
+  let html = `<h2>${MESES[m]}</h2><table><tr>${["D","L","M","M","J","V","S"].map(d => `<th>${d}</th>`).join("")}</tr><tr>`;
+  for (let i = 0; i < primero; i++) html += "<td></td>";
+  for (let d = 1; d <= total; d++) {
+    const col = (primero + d - 1) % 7;
+    html += `<td class="${d === hoy.getDate() ? "hoy" : (col === 0 || col === 6 ? "finde" : "")}"><span>${d}</span></td>`;
+    if (col === 6 && d !== total) html += "</tr><tr>";
+  }
+  $("calendario").innerHTML = html + "</tr></table>";
+}
+
+// ---------- Reloj digital con estilos ----------
+const ESTILOS = { degradado: "Degradado", neon: "Neón", retro: "Retro", minimal: "Minimal" };
+function pintarDigital(ahora) {
+  const h = ahora.getHours(), m = String(ahora.getMinutes()).padStart(2, "0");
+  let hh = CONFIG.formato24h ? String(h).padStart(2, "0") : String(h % 12 || 12);
+  const d = $("digital");
+  d.className = AJ.estilo;
+  const puntos = '<span class="dos-puntos">:</span>';
+  if (AJ.estilo === "retro") {
+    const ficha = c => `<span class="ficha">${c}</span>`;
+    d.innerHTML = [...hh].map(ficha).join("") + puntos + [...m].map(ficha).join("");
+  } else {
+    d.innerHTML = hh + puntos + m;
+  }
+}
+// Doble toque en el reloj digital = siguiente estilo
+let ultimoToque = 0;
+$("paginaDigital").addEventListener("click", () => {
+  const t = Date.now();
+  if (t - ultimoToque < 400) {
+    const lista = Object.keys(ESTILOS);
+    AJ.estilo = lista[(lista.indexOf(AJ.estilo) + 1) % lista.length];
+    guardar(); pintarDigital(new Date()); pintarOpciones();
+    ultimoToque = 0;
+  } else ultimoToque = t;
+});
+
+// ---------- Cuenta regresiva ----------
+function pintarCuenta() {
+  const c = AJ.cuenta;
+  if (!c.fecha) { $("crNumero").textContent = "--"; $("crTexto").textContent = "Configura tu cuenta regresiva en Ajustes"; return; }
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  let [y, mo, d] = c.fecha.split("-").map(Number);
+  let meta = new Date(y, mo - 1, d);
+  if (c.anual) { meta = new Date(hoy.getFullYear(), mo - 1, d); if (meta < hoy) meta.setFullYear(hoy.getFullYear() + 1); }
+  const dias = Math.round((meta - hoy) / 86400000);
+  const nombre = c.nombre || "tu fecha";
+  if (dias === 0) { $("crNumero").textContent = "🎉"; $("crTexto").textContent = `¡Hoy es ${nombre}!`; }
+  else if (dias < 0) { $("crNumero").textContent = Math.abs(dias); $("crTexto").textContent = `días desde ${nombre}`; }
+  else { $("crNumero").textContent = dias; $("crTexto").textContent = `${dias === 1 ? "día" : "días"} para ${nombre}`; }
+}
+
+// ---------- Cada segundo ----------
+let ultimoDia = -1;
+function actualizar() {
+  const ahora = new Date();
+  const h = ahora.getHours(), m = ahora.getMinutes(), s = ahora.getSeconds();
+  mano(hHora, ((h % 12) + m / 60) * Math.PI / 6, 45);
+  mano(hMin, (m + s / 60) * Math.PI / 30, 68);
+  mano(hSeg, s * Math.PI / 30, 80);
+  if (s === 0 || !$("digital").innerHTML) pintarDigital(ahora);
+  $("fecha").textContent = `${DIAS[ahora.getDay()]} ${ahora.getDate()} de ${MESES[ahora.getMonth()].toLowerCase()}`;
+  if (ahora.getDate() !== ultimoDia) { dibujarCalendario(ahora); pintarCuenta(); ultimoDia = ahora.getDate(); }
+  const noche = CONFIG.nocheDesde > CONFIG.nocheHasta ? (h >= CONFIG.nocheDesde || h < CONFIG.nocheHasta)
+                                                     : (h >= CONFIG.nocheDesde && h < CONFIG.nocheHasta);
+  document.body.classList.toggle("noche", noche);
+  revisarAlarma(ahora);
+}
+
+// ---------- Clima y pronóstico (Open-Meteo, gratis) ----------
+const CLIMAS = {
+  0: ["☀️","Despejado"], 1: ["🌤️","Casi despejado"], 2: ["⛅","Parcialmente nublado"], 3: ["☁️","Nublado"],
+  45: ["🌫️","Neblina"], 48: ["🌫️","Neblina"], 51: ["🌦️","Llovizna"], 53: ["🌦️","Llovizna"], 55: ["🌦️","Llovizna"],
+  61: ["🌧️","Lluvia ligera"], 63: ["🌧️","Lluvia"], 65: ["🌧️","Lluvia fuerte"], 80: ["🌦️","Chubascos"],
+  81: ["🌧️","Chubascos"], 82: ["⛈️","Chubascos fuertes"], 95: ["⛈️","Tormenta"], 96: ["⛈️","Tormenta"], 99: ["⛈️","Tormenta"]
+};
+const clima = c => CLIMAS[c] || ["🌡️", "Clima"];
+async function cargarClima() {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.latitud}&longitude=${CONFIG.longitud}` +
+      `&current=temperature_2m,weather_code&hourly=precipitation_probability` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=6&timezone=auto`;
+    const d = await (await fetch(url)).json();
+    const [icono, texto] = clima(d.current.weather_code);
+    $("climaIcono").textContent = icono;
+    $("climaTemp").textContent = Math.round(d.current.temperature_2m) + "°";
+    $("climaTexto").textContent = `${CONFIG.ciudad} · ${texto} · ↑${Math.round(d.daily.temperature_2m_max[0])}° ↓${Math.round(d.daily.temperature_2m_min[0])}°`;
+
+    // ¿Llueve en las próximas 3 horas?
+    const ahora = Date.now();
+    let maxProb = 0, horaLluvia = null;
+    d.hourly.time.forEach((t, i) => {
+      const ms = new Date(t).getTime();
+      if (ms >= ahora - 3600000 && ms <= ahora + 3 * 3600000) {
+        const p = d.hourly.precipitation_probability[i] || 0;
+        if (p > maxProb) { maxProb = p; horaLluvia = new Date(t); }
+      }
+    });
+    if (maxProb >= CONFIG.lluviaAvisoPorcentaje) {
+      $("avisoLluvia").style.display = "block";
+      $("avisoLluvia").textContent = `☔ ${maxProb}% de lluvia cerca de las ${horaLluvia.getHours() % 12 || 12} ${horaLluvia.getHours() < 12 ? "am" : "pm"}`;
+    } else $("avisoLluvia").style.display = "none";
+
+    // Próximos 5 días
+    let html = "";
+    for (let i = 1; i <= 5; i++) {
+      const f = new Date(d.daily.time[i] + "T12:00");
+      html += `<div class="dia"><div>${i === 1 ? "Mañana" : DIAS_CORTOS[f.getDay()]}</div>
+        <div class="dia-icono">${clima(d.daily.weather_code[i])[0]}</div>
+        <div class="lluvia">${d.daily.precipitation_probability_max[i] >= 20 ? "💧" + d.daily.precipitation_probability_max[i] + "%" : ""}</div>
+        <div class="temps">${Math.round(d.daily.temperature_2m_max[i])}° <span>${Math.round(d.daily.temperature_2m_min[i])}°</span></div></div>`;
+    }
+    $("pronostico").innerHTML = html;
+  } catch (e) {
+    $("climaTexto").textContent = "Sin internet para el clima";
+  }
+}
+
+// ---------- Batería ----------
+if (navigator.getBattery) {
+  navigator.getBattery().then(bat => {
+    const pintar = () => {
+      const p = Math.round(bat.level * 100);
+      $("bateriaTexto").textContent = p + "%";
+      $("anilloBarra").setAttribute("stroke-dashoffset", 264 - 264 * bat.level);
+      $("anilloBarra").setAttribute("stroke", p <= 20 ? "#ff3b30" : "#34c759");
+      $("bateriaEstado").textContent = bat.charging ? "⚡ Cargando" : "Batería";
+    };
+    pintar(); bat.addEventListener("levelchange", pintar); bat.addEventListener("chargingchange", pintar);
+  });
+}
+
+// ---------- Animaciones de fondo ----------
+const ANIMACIONES = { estrellas: "Estrellas", burbujas: "Burbujas", aurora: "Aurora", ninguna: "Ninguna" };
+const lienzo = $("animacion"), ctx = lienzo.getContext("2d");
+let W, H, particulas = [];
+function prepararAnimacion() {
+  W = lienzo.width = innerWidth; H = lienzo.height = innerHeight;
+  particulas = [];
+  const n = AJ.animacion === "estrellas" ? 70 : AJ.animacion === "burbujas" ? 22 : AJ.animacion === "aurora" ? 3 : 0;
+  for (let i = 0; i < n; i++) particulas.push({
+    x: Math.random() * W, y: Math.random() * H,
+    r: AJ.animacion === "estrellas" ? Math.random() * 1.6 + .4 : AJ.animacion === "burbujas" ? Math.random() * 30 + 10 : H * .9,
+    vx: (Math.random() - .5) * (AJ.animacion === "aurora" ? .35 : .12),
+    vy: AJ.animacion === "burbujas" ? -(Math.random() * .3 + .1) : (Math.random() - .5) * (AJ.animacion === "aurora" ? .25 : .08),
+    fase: Math.random() * 6.28, color: ["#ff5fa2", "#a78bfa", "#5ef0ff", "#34c759"][i % 4]
+  });
+}
+let ultimoCuadro = 0;
+function animar(t) {
+  requestAnimationFrame(animar);
+  if (t - ultimoCuadro < 40) return;   // ~25 cuadros por segundo, para no calentar el teléfono
+  ultimoCuadro = t;
+  ctx.clearRect(0, 0, W, H);
+  const noche = document.body.classList.contains("noche");
+  for (const p of particulas) {
+    p.x += p.vx; p.y += p.vy; p.fase += .03;
+    if (p.x < -p.r) p.x = W + p.r; if (p.x > W + p.r) p.x = -p.r;
+    if (p.y < -p.r) p.y = H + p.r; if (p.y > H + p.r) p.y = -p.r;
+    if (AJ.animacion === "estrellas") {
+      ctx.globalAlpha = (noche ? .25 : .55) * (.5 + .5 * Math.sin(p.fase));
+      ctx.fillStyle = noche ? "#b3261e" : "#fff";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+    } else if (AJ.animacion === "burbujas") {
+      ctx.globalAlpha = noche ? .06 : .13;
+      ctx.fillStyle = noche ? "#b3261e" : p.color;
+      ctx.beginPath(); ctx.arc(p.x + Math.sin(p.fase) * 8, p.y, p.r, 0, 6.28); ctx.fill();
+    } else if (AJ.animacion === "aurora") {
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, noche ? "rgba(179,38,30,.18)" : p.color + "40");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+addEventListener("resize", prepararAnimacion);
+
+// ---------- Pantalla de Ajustes ----------
+function pintarOpciones() {
+  $("opEstilo").innerHTML = Object.entries(ESTILOS).map(([k, v]) =>
+    `<button class="chip ${AJ.estilo === k ? "si" : ""}" data-estilo="${k}">${v}</button>`).join("");
+  $("opAnimacion").innerHTML = Object.entries(ANIMACIONES).map(([k, v]) =>
+    `<button class="chip ${AJ.animacion === k ? "si" : ""}" data-anim="${k}">${v}</button>`).join("");
+  $("alDias").innerHTML = ["D","L","M","M","J","V","S"].map((d, i) =>
+    `<button class="chip ${AJ.alarma.dias.includes(i) ? "si" : ""}" data-dia="${i}">${d}</button>`).join("");
+}
+$("opEstilo").onclick = e => { const k = e.target.dataset.estilo; if (k) { AJ.estilo = k; guardar(); pintarOpciones(); pintarDigital(new Date()); } };
+$("opAnimacion").onclick = e => { const k = e.target.dataset.anim; if (k) { AJ.animacion = k; guardar(); pintarOpciones(); prepararAnimacion(); } };
+$("alDias").onclick = e => {
+  const d = e.target.dataset.dia; if (d === undefined) return;
+  const i = +d, l = AJ.alarma.dias;
+  AJ.alarma.dias = l.includes(i) ? l.filter(x => x !== i) : [...l, i];
+  guardar(); pintarOpciones();
+};
+$("alActiva").checked = AJ.alarma.activa;
+$("alHora").value = AJ.alarma.hora;
+$("alPlaylist").value = AJ.alarma.playlist;
+$("crNombre").value = AJ.cuenta.nombre;
+$("crFecha").value = AJ.cuenta.fecha;
+$("crAnual").checked = AJ.cuenta.anual;
+$("alActiva").onchange = e => { AJ.alarma.activa = e.target.checked; guardar(); };
+$("alHora").onchange = e => { AJ.alarma.hora = e.target.value; guardar(); };
+$("alPlaylist").onchange = e => { AJ.alarma.playlist = e.target.value.trim(); guardar(); };
+$("crNombre").oninput = e => { AJ.cuenta.nombre = e.target.value; guardar(); pintarCuenta(); };
+$("crFecha").onchange = e => { AJ.cuenta.fecha = e.target.value; guardar(); pintarCuenta(); };
+$("crAnual").onchange = e => { AJ.cuenta.anual = e.target.checked; guardar(); pintarCuenta(); };
+$("alProbar").onclick = e => { e.stopPropagation(); sonarAlarma(); };
+
+// ---------- Despertador ----------
+let alarmaUltima = "", posponerHasta = 0, sonandoSpotify = false, pitido = null, audioCtx = null;
+function revisarAlarma(ahora) {
+  if (posponerHasta && Date.now() >= posponerHasta) { posponerHasta = 0; sonarAlarma(); return; }
+  const a = AJ.alarma;
+  if (!a.activa || !a.dias.includes(ahora.getDay())) return;
+  const hm = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+  const clave = ahora.toDateString() + hm;
+  if (hm === a.hora && alarmaUltima !== clave) { alarmaUltima = clave; sonarAlarma(); }
+}
+function uriPlaylist(texto) {
+  const m = (texto || "").match(/(playlist|album)[/:]([A-Za-z0-9]+)/);
+  return m ? `spotify:${m[1]}:${m[2]}` : null;
+}
+async function sonarAlarma() {
+  const ahora = new Date();
+  $("alarmaHora").textContent = `${ahora.getHours() % 12 || 12}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+  $("alarmaPantalla").classList.add("activa");
+  mantenerEncendida();
+  sonandoSpotify = await ponerPlaylist(uriPlaylist(AJ.alarma.playlist));
+  if (!sonandoSpotify) iniciarPitido();
+}
+async function ponerPlaylist(uri) {
+  try {
+    if (!CONFIG.spotifyClientId || !(await tokenValido())) return false;
+    const r = await api("GET", "/me/player/devices");
+    const lista = r && r.ok ? (await r.json()).devices : [];
+    if (!lista.length) return false;
+    const disp = lista.find(d => d.is_active) || lista.find(d => d.type === "Smartphone") || lista[0];
+    const cuerpo = uri ? { context_uri: uri } : {};
+    const p = await api("PUT", "/me/player/play?device_id=" + disp.id, cuerpo);
+    if (p && p.ok) { setTimeout(leerSpotify, 800); return true; }
+  } catch (e) {}
+  return false;
+}
+function iniciarPitido() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    pitido = setInterval(() => {
+      [0, .25, .5].forEach(dt => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(.4, audioCtx.currentTime + dt);
+        g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + dt + .2);
+        o.start(audioCtx.currentTime + dt); o.stop(audioCtx.currentTime + dt + .22);
+      });
+    }, 1200);
+  } catch (e) {}
+}
+function callarAlarma() {
+  $("alarmaPantalla").classList.remove("activa");
+  if (pitido) { clearInterval(pitido); pitido = null; }
+}
+$("btnApagar").onclick = e => { e.stopPropagation(); callarAlarma(); };
+$("btnPosponer").onclick = e => {
+  e.stopPropagation(); callarAlarma();
+  if (sonandoSpotify) api("PUT", "/me/player/pause");
+  posponerHasta = Date.now() + 5 * 60000;
+};
+
+// ---------- Spotify ----------
+const SP = { scopes: "user-read-playback-state user-modify-playback-state user-read-currently-playing",
+  redirect: location.origin + location.pathname, sonaba: false, duracion: 0, progreso: 0, tocando: false, ultimaLectura: 0, portada: "" };
+function avisoSpotify(texto, boton) {
+  $("spotifyAviso").style.display = "block"; $("portada").style.display = "none"; $("spotifyInfo").style.display = "none";
+  $("paginaMusica").classList.remove("con-color");
+  $("spotifyAviso").innerHTML = texto + (boton ? `<br><button class="boton-verde" id="btnConectar">${boton}</button>` : "");
+  if (boton) $("btnConectar").onclick = e => { e.stopPropagation(); conectarSpotify(); };
+}
+function aleatorio(n) {
+  const l = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)), x => l[x % l.length]).join("");
+}
+async function base64sha256(t) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function conectarSpotify() {
+  const v = aleatorio(64); localStorage.setItem("sp_verificador", v);
+  location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+    client_id: CONFIG.spotifyClientId, response_type: "code", redirect_uri: SP.redirect,
+    scope: SP.scopes, code_challenge_method: "S256", code_challenge: await base64sha256(v) });
+}
+async function pedirToken(datos) {
+  const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: CONFIG.spotifyClientId, ...datos }) });
+  if (!r.ok) throw new Error("token");
+  const t = await r.json();
+  localStorage.setItem("sp_token", t.access_token);
+  localStorage.setItem("sp_vence", Date.now() + (t.expires_in - 60) * 1000);
+  if (t.refresh_token) localStorage.setItem("sp_refresh", t.refresh_token);
+}
+async function tokenValido() {
+  if (Date.now() < +localStorage.getItem("sp_vence")) return localStorage.getItem("sp_token");
+  const rf = localStorage.getItem("sp_refresh"); if (!rf) return null;
+  try { await pedirToken({ grant_type: "refresh_token", refresh_token: rf }); }
+  catch (e) { localStorage.removeItem("sp_refresh"); return null; }
+  return localStorage.getItem("sp_token");
+}
+async function api(metodo, ruta, cuerpo) {
+  const token = await tokenValido();
+  if (!token) { avisoSpotify("Conecta tu cuenta de Spotify", "Conectar Spotify"); return null; }
+  const op = { method: metodo, headers: { Authorization: "Bearer " + token } };
+  if (cuerpo) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(cuerpo); }
+  return fetch("https://api.spotify.com/v1" + ruta, op);
+}
+const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+function pintarProgreso() {
+  const p = Math.min(SP.progreso + (SP.tocando ? Date.now() - SP.ultimaLectura : 0), SP.duracion);
+  $("progreso").style.width = SP.duracion ? (p / SP.duracion * 100) + "%" : "0";
+  $("tActual").textContent = mmss(p); $("tTotal").textContent = mmss(SP.duracion);
+}
+// Saca el color principal de la portada para pintar el fondo
+function colorPortada() {
+  try {
+    const c = document.createElement("canvas"); c.width = c.height = 24;
+    const x = c.getContext("2d"); x.drawImage($("portada"), 0, 0, 24, 24);
+    const px = x.getImageData(0, 0, 24, 24).data;
+    let r = 0, g = 0, b = 0, n = 0, mejor = null, sat = -1;
+    for (let i = 0; i < px.length; i += 4) {
+      const R = px[i], G = px[i + 1], B = px[i + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      r += R; g += G; b += B; n++;
+      const s = mx ? (mx - mn) / mx : 0;
+      if (mx > 50 && s > sat) { sat = s; mejor = [R, G, B]; }
+    }
+    const [R, G, B] = sat > .25 ? mejor : [r / n, g / n, b / n];
+    $("paginaMusica").style.setProperty("--c1", `rgb(${R * .75 | 0},${G * .75 | 0},${B * .75 | 0})`);
+    $("paginaMusica").classList.add("con-color");
+  } catch (e) { $("paginaMusica").classList.remove("con-color"); }
+}
+$("portada").addEventListener("load", colorPortada);
+const indicePagina = el => [...document.querySelectorAll(".pagina")].indexOf(el);
+async function leerSpotify() {
+  if (document.visibilityState !== "visible") return;
+  try {
+    const r = await api("GET", "/me/player?additional_types=episode");
+    if (!r) return;
+    if (r.status === 204) { avisoSpotify("No hay nada sonando.<br>Pon música en tu app de Spotify 🎵"); SP.sonaba = false; return; }
+    if (r.status === 401) { localStorage.removeItem("sp_vence"); return; }
+    if (!r.ok) { avisoSpotify("Spotify no respondió (" + r.status + ")"); return; }
+    const d = await r.json(), item = d.item;
+    if (!item) { avisoSpotify("No hay nada sonando"); return; }
+    $("spotifyAviso").style.display = "none"; $("portada").style.display = "block"; $("spotifyInfo").style.display = "block";
+    const imgs = item.album ? item.album.images : (item.images || []);
+    const img = imgs.length ? imgs[0].url : "";
+    if (img && SP.portada !== img) { SP.portada = img; $("portada").src = img; }
+    else if (SP.portada) $("paginaMusica").classList.add("con-color");
+    $("cancion").textContent = item.name;
+    $("artista").textContent = item.artists ? item.artists.map(a => a.name).join(", ") : (item.show ? item.show.name : "");
+    SP.duracion = item.duration_ms; SP.progreso = d.progress_ms || 0; SP.ultimaLectura = Date.now(); SP.tocando = d.is_playing;
+    $("iconoPlay").innerHTML = d.is_playing ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+    if (CONFIG.irAMusicaAlSonar && d.is_playing && !SP.sonaba)
+      paginas.scrollTo({ left: indicePagina($("paginaMusica")) * innerWidth, behavior: "smooth" });
+    SP.sonaba = d.is_playing;
+  } catch (e) { avisoSpotify("Sin conexión con Spotify"); }
+}
+async function control(metodo, ruta) {
+  const r = await api(metodo, ruta);
+  if (r && r.status === 404) avisoSpotify("Abre la app de Spotify y pon algo a sonar primero");
+  setTimeout(leerSpotify, 400);
+}
+$("btnPlay").onclick = e => { e.stopPropagation(); control("PUT", SP.tocando ? "/me/player/pause" : "/me/player/play"); };
+$("btnSiguiente").onclick = e => { e.stopPropagation(); control("POST", "/me/player/next"); };
+$("btnAnterior").onclick = e => { e.stopPropagation(); control("POST", "/me/player/previous"); };
+async function iniciarSpotify() {
+  if (!CONFIG.spotifyClientId) { avisoSpotify("Para ver tu música, pega tu Client ID de Spotify en CONFIG (spotifyClientId)."); return; }
+  if (location.protocol !== "https:" && location.hostname !== "127.0.0.1") {
+    avisoSpotify("Spotify solo funciona si abres esta página desde internet (https), por ejemplo GitHub Pages."); return; }
+  const codigo = new URLSearchParams(location.search).get("code");
+  if (codigo) {
+    try { await pedirToken({ grant_type: "authorization_code", code: codigo, redirect_uri: SP.redirect,
+      code_verifier: localStorage.getItem("sp_verificador") }); }
+    catch (e) { avisoSpotify("No se pudo conectar. Intenta otra vez.", "Conectar Spotify"); }
+    history.replaceState(null, "", SP.redirect);
+  }
+  leerSpotify(); setInterval(leerSpotify, 5000);
+}
+setInterval(pintarProgreso, 500);
+
+// ---------- Páginas y puntos ----------
+const paginas = $("paginas");
+document.querySelectorAll(".pagina").forEach((_, n) => {
+  const i = document.createElement("i"); if (n === 0) i.className = "activo"; $("puntos").appendChild(i);
+});
+const puntos = document.querySelectorAll("#puntos i");
+paginas.addEventListener("scroll", () => {
+  const i = Math.round(paginas.scrollLeft / innerWidth);
+  puntos.forEach((p, n) => p.classList.toggle("activo", n === i));
+});
+if (CONFIG.cambiarPaginaCadaMin > 0) setInterval(() => {
+  const i = (Math.round(paginas.scrollLeft / innerWidth) + 1) % (puntos.length - 1); // no pasa por Ajustes
+  paginas.scrollTo({ left: i * innerWidth, behavior: "smooth" });
+}, CONFIG.cambiarPaginaCadaMin * 60000);
+
+// ---------- Pantalla encendida (solo en horizontal), pantalla completa, app ----------
+let bloqueo = null;
+const enHorizontal = () => matchMedia("(orientation: landscape)").matches;
+async function mantenerEncendida() {
+  if (!enHorizontal() && !$("alarmaPantalla").classList.contains("activa")) { if (bloqueo) { bloqueo.release(); bloqueo = null; } return; }
+  try { if ("wakeLock" in navigator && !bloqueo) {
+    bloqueo = await navigator.wakeLock.request("screen");
+    bloqueo.addEventListener("release", () => { bloqueo = null; });
+  } } catch (e) {}
+}
+matchMedia("(orientation: landscape)").addEventListener("change", mantenerEncendida);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { mantenerEncendida(); leerSpotify(); } });
+if (matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) $("toca").style.display = "none";
+document.addEventListener("click", async () => {
+  // El primer toque también "desbloquea" el sonido para el pitido del despertador
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); } catch (e) {}
+  try { await screen.orientation.lock("landscape"); } catch (e) {}
+  mantenerEncendida();
+  $("toca").style.display = "none";
+});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+
+// Mueve todo unos pixeles cada minuto (protección extra contra marcas)
+setInterval(() => {
+  const x = Math.round(Math.random() * 10 - 5), y = Math.round(Math.random() * 10 - 5);
+  document.querySelectorAll(".pagina").forEach(p => p.style.transform = `translate(${x}px, ${y}px)`);
+}, 60000);
+
+// ---------- Arranque ----------
+pintarOpciones();
+prepararAnimacion();
+requestAnimationFrame(animar);
+actualizar(); setInterval(actualizar, 1000);
+cargarClima(); setInterval(cargarClima, 30 * 60000);
+mantenerEncendida();
+iniciarSpotify();
+</script>
+</body>
+</html>
